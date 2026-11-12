@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Комната Подростка</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        canvas { display: block; }
+        .controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 255, 255, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-family: sans-serif;
+        }
+        .controls label {
+            display: block;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h4>Настройки стен:</h4>
+        <label>
+            <input type="radio" name="walls" value="all" checked onchange="updateWalls()"> Все 4 стены
+        </label>
+        <label>
+            <input type="radio" name="walls" value="back" onchange="updateWalls()"> Только задник
+        </label>
+        <label>
+            <input type="radio" name="walls" value="floor" onchange="updateWalls()"> Только пол
+        </label>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        // --- Инициализация сцены ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // --- Контроллы для управления камерой ---
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; // Плавность движения
+        controls.dampingFactor = 0.25;
+        controls.screenSpacePanning = false; // Для лучшего управления в 3D
+        controls.minDistance = 5; // Минимальное расстояние до объекта
+        controls.maxDistance = 100; // Максимальное расстояние
+
+        camera.position.set(15, 10, 20); // Начальная позиция камеры
+
+        // --- Освещение ---
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.8); // Мягкий свет со всех сторон
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+        directionalLight.position.set(10, 20, 5);
+        scene.add(directionalLight);
+
+        // --- Создание комнаты ---
+        const roomWidth = 30;
+        const roomHeight = 15;
+        const roomDepth = 25;
+        const wallThickness = 0.5;
+
+        const roomGeometry = new THREE.BoxGeometry(roomWidth, roomHeight, roomDepth);
+        const roomMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }); // Двусторонний материал для стен
+        const room = new THREE.Mesh(roomGeometry, roomMaterial);
+        room.position.y = roomHeight / 2; // Центрируем комнату по высоте
+        scene.add(room);
+
+        // --- Создание пола ---
+        const floorGeometry = new THREE.PlaneGeometry(roomWidth, roomDepth);
+        const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, side: THREE.DoubleSide });
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2; // Поворачиваем плоскость пола
+        floor.position.y = 0;
+        scene.add(floor);
+
+        // --- Текстуры (пример, можно заменить на реальные ссылки) ---
+        const textureLoader = new THREE.TextureLoader();
+        const deskTexture = textureLoader.load('https://threejs.org/examples/textures/wood.jpg'); // Пример текстуры дерева
+        const bedTexture = textureLoader.load('https://threejs.org/examples/textures/brick.jpg'); // Пример текстуры кровати
+        const shelfTexture = textureLoader.load('https://threejs.org/examples/textures/metal.jpg'); // Пример текстуры полок
+
+        // --- Мебель ---
+
+        // 1. Кровать
+        const bedWidth = 8;
+        const bedHeight = 2;
+        const bedDepth = 4;
+        const bedGeometry = new THREE.BoxGeometry(bedWidth, bedHeight, bedDepth);
+        const bedMaterial = new THREE.MeshStandardMaterial({ map: bedTexture });
+        const bed = new THREE.Mesh(bedGeometry, bedMaterial);
+        bed.position.set(-roomWidth / 2 + bedWidth / 2 + 2, bedHeight / 2, -roomDepth / 2 + bedDepth / 2 + 3);
+        scene.add(bed);
+
+        // 2. Стол
+        const deskWidth = 6;
+        const deskHeight = 3;
+        const deskDepth = 3;
+        const deskGeometry = new THREE.BoxGeometry(deskWidth, deskHeight, deskDepth);
+        const deskMaterial = new THREE.MeshStandardMaterial({ map: deskTexture });
+        const desk = new THREE.Mesh(deskGeometry, deskMaterial);
+        desk.position.set(roomWidth / 2 - deskWidth / 2 - 2, deskHeight / 2, roomDepth / 2 - deskDepth / 2 - 5);
+        scene.add(desk);
+
+        // 3. Компьютер на столе
+        const computerWidth = 2;
+        const computerHeight = 1.5;
+        const computerDepth = 0.5;
+        const computerGeometry = new THREE.BoxGeometry(computerWidth, computerHeight, computerDepth);
+        const computerMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const computer = new THREE.Mesh(computerGeometry, computerMaterial);
+        computer.position.set(desk.position.x, desk.position.y + deskHeight / 2 + computerHeight / 2, desk.position.z - 2);
+        scene.add(computer);
+
+        // 4. Стул
+        const chairHeight = 4;
+        const chairSeatRadius = 1.5;
+        const chairGeometry = new THREE.CylinderGeometry(chairSeatRadius, chairSeatRadius, 0.5, 32);
+        const chairMaterial = new THREE.MeshStandardMaterial({ color: 0x555555 });
+        const chair = new THREE.Mesh(chairGeometry, chairMaterial);
+        chair.position.set(desk.position.x, 0.25, desk.position.z);
+        scene.add(chair);
+
+        // 5. Полки
+        const shelfWidth = 5;
+        const shelfHeight = 0.5;
+        const shelfDepth = 1.5;
+        const shelfGeometry = new THREE.BoxGeometry(shelfWidth, shelfHeight, shelfDepth);
+        const shelfMaterial = new THREE.MeshStandardMaterial({ map: shelfTexture, color: 0xbbbbbb });
+        const shelf1 = new THREE.Mesh(shelfGeometry, shelfMaterial);
+        shelf1.position.set(-roomWidth / 2 + shelfWidth / 2 + 1, roomHeight * 0.6, -roomDepth / 2 + shelfDepth / 2 + 2);
+        scene.add(shelf1);
+
+        const shelf2 = new THREE.Mesh(shelfGeometry, shelfMaterial);
+        shelf2.position.set(-roomWidth / 2 + shelfWidth / 2 + 1, roomHeight * 0.75, -roomDepth / 2 + shelfDepth / 2 + 2);
+        scene.add(shelf2);
+
+        // 6. Лампа
+        const lampBaseRadius = 0.5;
+        const lampHeight = 4;
+        const lampGeometry = new THREE.CylinderGeometry(lampBaseRadius, lampBaseRadius, lampHeight, 32);
+        const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+        const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
+        lamp.position.set(desk.position.x - deskWidth / 2 - 1, lampHeight / 2, desk.position.z + 1);
+        scene.add(lamp);
+
+        // 7. Книги (простые кубы)
+        const bookGeometry = new THREE.BoxGeometry(0.5, 1, 0.2);
+        const bookMaterial = new THREE.MeshStandardMaterial({ color: 0x888888 });
+        for (let i = 0; i < 5; i++) {
+            const book = new THREE.Mesh(bookGeometry, bookMaterial);
+            book.position.set(shelf1.position.x + (i - 2) * 0.6, shelf1.position.y + shelfHeight / 2 + 0.6, shelf1.position.z);
+            scene.add(book);
+        }
+        for (let i = 0; i < 3; i++) {
+            const book = new THREE.Mesh(bookGeometry, bookMaterial);
+            book.position.set(shelf2.position.x + (i - 1) * 0.6, shelf2.position.y + shelfHeight / 2 + 0.6, shelf2.position.z);
+            scene.add(book);
+        }
+
+        // --- Функция для управления стенами ---
+        const wallMeshes = [];
+        const wallGeometry = new THREE.PlaneGeometry(roomWidth, roomHeight); // Геометрия для стен
+        const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide });
+
+        // Передняя стена
+        const frontWall = new THREE.Mesh(wallGeometry, wallMaterial);
+        frontWall.position.set(0, roomHeight / 2, -roomDepth / 2);
+        frontWall.rotation.y = Math.PI; // Поворот для правильного отображения
+        wallMeshes.push(frontWall);
+
+        // Правая стена
+        const rightWall = new THREE.Mesh(wallGeometry, wallMaterial);
+        rightWall.position.set(roomWidth / 2, roomHeight / 2, 0);
+        rightWall.rotation.y = -Math.PI / 2;
+        wallMeshes.push(rightWall);
+
+        // Левая стена
+        const leftWall = new THREE.Mesh(wallGeometry, wallMaterial);
+        leftWall.position.set(-roomWidth / 2, roomHeight / 2, 0);
+        leftWall.rotation.y = Math.PI / 2;
+        wallMeshes.push(leftWall);
+
+        // Задняя стена
+        const backWall = new THREE.Mesh(wallGeometry, wallMaterial);
+        backWall.position.set(0, roomHeight / 2, roomDepth / 2);
+        wallMeshes.push(backWall);
+
+        // Добавляем стены в сцену, но они будут скрываться/показываться
+        wallMeshes.forEach(wall => scene.add(wall));
+
+        function updateWalls() {
+            const selectedOption = document.querySelector('input[name="walls"]:checked').value;
+
+            wallMeshes.forEach(wall => {
+                wall.visible = false; // Сначала скрываем все
+            });
+            floor.visible = true; // Пол всегда виден
+
+            if (selectedOption === 'all') {
+                wallMeshes.forEach(wall => {
+                    wall.visible = true;
+                });
+            } else if (selectedOption === 'back') {
+                backWall.visible = true;
+            } else if (selectedOption === 'floor') {
+                floor.visible = true; // Пол уже всегда видим, но для ясности
+            }
+        }
+        // Вызываем функцию при загрузке страницы, чтобы установить начальное состояние стен
+        updateWalls();
+
+
+        // --- Обработка изменения размера окна ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- Анимация ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); // Обновление контролов для плавности
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>

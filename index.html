@@ -1,240 +1,348 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Комната Подростка</title>
-    <style>
-        body { margin: 0; overflow: hidden; }
-        canvas { display: block; }
-        .controls {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(255, 255, 255, 0.7);
-            padding: 10px;
-            border-radius: 5px;
-            font-family: sans-serif;
-        }
-        .controls label {
-            display: block;
-            margin-bottom: 5px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#14161A">
+<title>Дневник эмоций</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  html,body{margin:0;padding:0}
+  body{
+    background:#0B0C0F;color:#F2F4F8;
+    font-family:'Space Grotesk',system-ui,-apple-system,sans-serif;
+    display:flex;justify-content:center;align-items:flex-start;
+    min-height:100dvh;
+  }
+  .app{
+    width:420px;max-width:100%;
+    background:#14161A;
+    border-radius:28px;
+    padding:22px 18px 30px;
+    min-height:100dvh;
+    position:relative;
+  }
+  @media (min-width:460px){
+    body{padding:28px 0}
+    .app{min-height:auto;border-radius:34px;border:1px solid #23262E;box-shadow:0 30px 80px rgba(0,0,0,.65)}
+  }
+
+  /* ── шапка ── */
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .month{font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .nav{display:flex;gap:8px}
+  .nav button{
+    width:36px;height:36px;border-radius:12px;
+    border:1px solid #262A33;background:#1A1D24;color:#F2F4F8;
+    font-family:inherit;font-size:18px;line-height:1;cursor:pointer;
+    transition:background .15s,transform .1s;
+  }
+  .nav button:active{transform:scale(.92)}
+  .nav button:disabled{opacity:.28;cursor:default}
+
+  /* ── календарь ── */
+  .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:8px}
+  .wd span{text-align:center;font-size:11px;font-weight:500;color:#6E7684;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cell{
+    aspect-ratio:1;border-radius:10px;padding:0;
+    background:#1D2028;border:1px solid #23262E;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;position:relative;
+    transition:transform .12s ease,background .2s ease,box-shadow .2s ease;
+    font-family:inherit;
+  }
+  .cell .num{font-size:11px;font-weight:500;color:#5C6472}
+  .cell.empty{background:transparent;border-color:transparent;cursor:default}
+  .cell:not(.empty):active{transform:scale(.9)}
+  .cell.filled .num{color:rgba(0,0,0,.6);font-weight:700}
+  .cell.today{box-shadow:0 0 0 2px #FFC800 inset}
+  .cell.future{opacity:.32;cursor:default}
+
+  /* ── легенда ── */
+  .legend{display:flex;gap:16px;margin:16px 0 0;flex-wrap:wrap}
+  .legend div{display:flex;align-items:center;gap:6px;font-size:12px;color:#8A93A3}
+  .dot{width:10px;height:10px;border-radius:4px;display:inline-block}
+
+  /* ── секции ── */
+  .sec{margin-top:26px}
+  .sec h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:.14em;
+    color:#6E7684;margin:0 0 10px;font-weight:700;
+  }
+  .insight{
+    background:#1A1D24;border:1px solid #23262E;border-radius:16px;
+    padding:14px 15px;margin-bottom:8px;
+    font-size:14px;line-height:1.45;
+  }
+  .insight:last-child{margin-bottom:0}
+  .insight b{color:#FFF;font-weight:700}
+  .insight.muted{color:#8A93A3;font-size:13px;line-height:1.5}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:#1A1D24;border:1px solid #23262E;border-radius:14px;padding:12px 8px;text-align:center}
+  .stat b{display:block;font-size:20px;font-weight:700;line-height:1.2}
+  .stat span{font-size:11px;color:#6E7684}
+  .caption{margin-top:9px;font-size:12px;color:#6E7684}
+
+  /* ── шторка выбора ── */
+  .backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:10;
+    opacity:0;pointer-events:none;transition:opacity .22s ease;
+  }
+  .backdrop.on{opacity:1;pointer-events:auto}
+
+  .sheet{
+    position:fixed;left:50%;bottom:0;z-index:11;
+    width:420px;max-width:100%;
+    background:#1A1D24;border:1px solid #262A33;border-bottom:none;
+    border-radius:26px 26px 0 0;
+    padding:10px 18px 28px;
+    transform:translate(-50%,110%);
+    transition:transform .3s cubic-bezier(.2,.9,.2,1);
+  }
+  .sheet.on{transform:translate(-50%,0)}
+  .handle{width:38px;height:4px;border-radius:2px;background:#333844;margin:0 auto 14px}
+  .sheet-date{font-size:15px;font-weight:700;margin-bottom:14px;text-transform:capitalize}
+  .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .opt{
+    height:62px;border:none;border-radius:18px;cursor:pointer;
+    font-family:inherit;font-size:13px;font-weight:700;color:#0B0C0F;
+    transition:transform .12s ease,outline-color .15s;
+    outline:3px solid transparent;outline-offset:2px;
+  }
+  .opt:active{transform:scale(.95)}
+  .opt[data-c="green"]{background:#00D98B}
+  .opt[data-c="gray"]{background:#9BA3AE}
+  .opt[data-c="red"]{background:#FF3B5C}
+  .opt.active{outline-color:#FFF}
+  .clear{
+    width:100%;margin-top:10px;padding:13px;
+    background:transparent;border:1px solid #2C313B;border-radius:14px;
+    color:#8A93A3;font-family:inherit;font-size:14px;cursor:pointer;
+  }
+  .clear:active{background:#22262F}
+</style>
 </head>
 <body>
-    <div class="controls">
-        <h4>Настройки стен:</h4>
-        <label>
-            <input type="radio" name="walls" value="all" checked onchange="updateWalls()"> Все 4 стены
-        </label>
-        <label>
-            <input type="radio" name="walls" value="back" onchange="updateWalls()"> Только задник
-        </label>
-        <label>
-            <input type="radio" name="walls" value="floor" onchange="updateWalls()"> Только пол
-        </label>
+
+<div class="app">
+  <header class="top">
+    <div class="month" id="monthLabel">—</div>
+    <div class="nav">
+      <button id="prev" aria-label="Предыдущий месяц">‹</button>
+      <button id="next" aria-label="Следующий месяц">›</button>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <script>
-        // --- Инициализация сцены ---
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        const renderer = new THREE.WebGLRenderer();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        document.body.appendChild(renderer.domElement);
+  </header>
 
-        // --- Контроллы для управления камерой ---
-        const controls = new THREE.OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true; // Плавность движения
-        controls.dampingFactor = 0.25;
-        controls.screenSpacePanning = false; // Для лучшего управления в 3D
-        controls.minDistance = 5; // Минимальное расстояние до объекта
-        controls.maxDistance = 100; // Максимальное расстояние
+  <div class="wd">
+    <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+  </div>
+  <div class="grid" id="grid"></div>
 
-        camera.position.set(15, 10, 20); // Начальная позиция камеры
+  <div class="legend">
+    <div><span class="dot" style="background:#00D98B"></span>Супер</div>
+    <div><span class="dot" style="background:#9BA3AE"></span>Скучно</div>
+    <div><span class="dot" style="background:#FF3B5C"></span>Стресс</div>
+  </div>
 
-        // --- Освещение ---
-        const ambientLight = new THREE.AmbientLight(0x404040, 0.8); // Мягкий свет со всех сторон
-        scene.add(ambientLight);
+  <section class="sec">
+    <h2>Узор</h2>
+    <div id="insights"></div>
+  </section>
 
-        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
-        directionalLight.position.set(10, 20, 5);
-        scene.add(directionalLight);
+  <section class="sec">
+    <h2>Этот месяц</h2>
+    <div class="stats" id="stats"></div>
+    <div class="caption" id="caption"></div>
+  </section>
+</div>
 
-        // --- Создание комнаты ---
-        const roomWidth = 30;
-        const roomHeight = 15;
-        const roomDepth = 25;
-        const wallThickness = 0.5;
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="handle"></div>
+  <div class="sheet-date" id="sheetDate"></div>
+  <div class="opts">
+    <button class="opt" data-c="green">Супер</button>
+    <button class="opt" data-c="gray">Скучно</button>
+    <button class="opt" data-c="red">Стресс</button>
+  </div>
+  <button class="clear" id="clearBtn">Убрать отметку</button>
+</div>
 
-        const roomGeometry = new THREE.BoxGeometry(roomWidth, roomHeight, roomDepth);
-        const roomMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }); // Двусторонний материал для стен
-        const room = new THREE.Mesh(roomGeometry, roomMaterial);
-        room.position.y = roomHeight / 2; // Центрируем комнату по высоте
-        scene.add(room);
+<script>
+(function () {
+  'use strict';
 
-        // --- Создание пола ---
-        const floorGeometry = new THREE.PlaneGeometry(roomWidth, roomDepth);
-        const floorMaterial = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, side: THREE.DoubleSide });
-        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-        floor.rotation.x = -Math.PI / 2; // Поворачиваем плоскость пола
-        floor.position.y = 0;
-        scene.add(floor);
+  /* ─────────── константы ─────────── */
+  const KEY = 'emotion_diary_v1';
+  const COLORS = { green: '#00D98B', gray: '#9BA3AE', red: '#FF3B5C' };
+  const NAMES  = { green: 'Супер',    gray: 'Скучно',   red: 'Стресс' };
+  const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                  'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const WD_FULL = ['понедельникам','вторникам','средам','четвергам',
+                   'пятницам','субботам','воскресеньям'];
+  const WD_DAYS = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
 
-        // --- Текстуры (пример, можно заменить на реальные ссылки) ---
-        const textureLoader = new THREE.TextureLoader();
-        const deskTexture = textureLoader.load('https://threejs.org/examples/textures/wood.jpg'); // Пример текстуры дерева
-        const bedTexture = textureLoader.load('https://threejs.org/examples/textures/brick.jpg'); // Пример текстуры кровати
-        const shelfTexture = textureLoader.load('https://threejs.org/examples/textures/metal.jpg'); // Пример текстуры полок
+  /* ─────────── хранилище ─────────── */
+  let store = {};
+  try {
+    const raw = localStorage.getItem(KEY);
+    store = raw ? (JSON.parse(raw) || {}) : {};
+    if (typeof store !== 'object' || Array.isArray(store)) store = {};
+  } catch (e) { store = {}; }
 
-        // --- Мебель ---
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  }
 
-        // 1. Кровать
-        const bedWidth = 8;
-        const bedHeight = 2;
-        const bedDepth = 4;
-        const bedGeometry = new THREE.BoxGeometry(bedWidth, bedHeight, bedDepth);
-        const bedMaterial = new THREE.MeshStandardMaterial({ map: bedTexture });
-        const bed = new THREE.Mesh(bedGeometry, bedMaterial);
-        bed.position.set(-roomWidth / 2 + bedWidth / 2 + 2, bedHeight / 2, -roomDepth / 2 + bedDepth / 2 + 3);
-        scene.add(bed);
+  /* ─────────── даты ─────────── */
+  const iso = d => d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
 
-        // 2. Стол
-        const deskWidth = 6;
-        const deskHeight = 3;
-        const deskDepth = 3;
-        const deskGeometry = new THREE.BoxGeometry(deskWidth, deskHeight, deskDepth);
-        const deskMaterial = new THREE.MeshStandardMaterial({ map: deskTexture });
-        const desk = new THREE.Mesh(deskGeometry, deskMaterial);
-        desk.position.set(roomWidth / 2 - deskWidth / 2 - 2, deskHeight / 2, roomDepth / 2 - deskDepth / 2 - 5);
-        scene.add(desk);
+  const NOW = new Date();
+  const TODAY = iso(NOW);
+  const CURRENT_FIRST = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
 
-        // 3. Компьютер на столе
-        const computerWidth = 2;
-        const computerHeight = 1.5;
-        const computerDepth = 0.5;
-        const computerGeometry = new THREE.BoxGeometry(computerWidth, computerHeight, computerDepth);
-        const computerMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
-        const computer = new THREE.Mesh(computerGeometry, computerMaterial);
-        computer.position.set(desk.position.x, desk.position.y + deskHeight / 2 + computerHeight / 2, desk.position.z - 2);
-        scene.add(computer);
+  let view = new Date(NOW.getFullYear(), NOW.getMonth(), 1);
+  let selected = null;
 
-        // 4. Стул
-        const chairHeight = 4;
-        const chairSeatRadius = 1.5;
-        const chairGeometry = new THREE.CylinderGeometry(chairSeatRadius, chairSeatRadius, 0.5, 32);
-        const chairMaterial = new THREE.MeshStandardMaterial({ color: 0x555555 });
-        const chair = new THREE.Mesh(chairGeometry, chairMaterial);
-        chair.position.set(desk.position.x, 0.25, desk.position.z);
-        scene.add(chair);
+  function plural(n, one, few, many) {
+    const n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
+    return many;
+  }
 
-        // 5. Полки
-        const shelfWidth = 5;
-        const shelfHeight = 0.5;
-        const shelfDepth = 1.5;
-        const shelfGeometry = new THREE.BoxGeometry(shelfWidth, shelfHeight, shelfDepth);
-        const shelfMaterial = new THREE.MeshStandardMaterial({ map: shelfTexture, color: 0xbbbbbb });
-        const shelf1 = new THREE.Mesh(shelfGeometry, shelfMaterial);
-        shelf1.position.set(-roomWidth / 2 + shelfWidth / 2 + 1, roomHeight * 0.6, -roomDepth / 2 + shelfDepth / 2 + 2);
-        scene.add(shelf1);
+  /* ─────────── DOM ─────────── */
+  const gridEl     = document.getElementById('grid');
+  const monthEl    = document.getElementById('monthLabel');
+  const insightsEl = document.getElementById('insights');
+  const statsEl    = document.getElementById('stats');
+  const captionEl  = document.getElementById('caption');
+  const sheet      = document.getElementById('sheet');
+  const backdrop   = document.getElementById('backdrop');
+  const sheetDate  = document.getElementById('sheetDate');
+  const clearBtn   = document.getElementById('clearBtn');
+  const prevBtn    = document.getElementById('prev');
+  const nextBtn    = document.getElementById('next');
 
-        const shelf2 = new THREE.Mesh(shelfGeometry, shelfMaterial);
-        shelf2.position.set(-roomWidth / 2 + shelfWidth / 2 + 1, roomHeight * 0.75, -roomDepth / 2 + shelfDepth / 2 + 2);
-        scene.add(shelf2);
+  /* ─────────── отрисовка календаря ─────────── */
+  function render() {
+    const y = view.getFullYear(), m = view.getMonth();
 
-        // 6. Лампа
-        const lampBaseRadius = 0.5;
-        const lampHeight = 4;
-        const lampGeometry = new THREE.CylinderGeometry(lampBaseRadius, lampBaseRadius, lampHeight, 32);
-        const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xcccccc });
-        const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
-        lamp.position.set(desk.position.x - deskWidth / 2 - 1, lampHeight / 2, desk.position.z + 1);
-        scene.add(lamp);
+    monthEl.textContent = MONTHS[m] + ' ' + y;
+    nextBtn.disabled = view >= CURRENT_FIRST;
 
-        // 7. Книги (простые кубы)
-        const bookGeometry = new THREE.BoxGeometry(0.5, 1, 0.2);
-        const bookMaterial = new THREE.MeshStandardMaterial({ color: 0x888888 });
-        for (let i = 0; i < 5; i++) {
-            const book = new THREE.Mesh(bookGeometry, bookMaterial);
-            book.position.set(shelf1.position.x + (i - 2) * 0.6, shelf1.position.y + shelfHeight / 2 + 0.6, shelf1.position.z);
-            scene.add(book);
-        }
-        for (let i = 0; i < 3; i++) {
-            const book = new THREE.Mesh(bookGeometry, bookMaterial);
-            book.position.set(shelf2.position.x + (i - 1) * 0.6, shelf2.position.y + shelfHeight / 2 + 0.6, shelf2.position.z);
-            scene.add(book);
-        }
+    gridEl.innerHTML = '';
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // Пн = 0
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
 
-        // --- Функция для управления стенами ---
-        const wallMeshes = [];
-        const wallGeometry = new THREE.PlaneGeometry(roomWidth, roomHeight); // Геометрия для стен
-        const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide });
+    for (let i = 0; i < lead; i++) {
+      const pad = document.createElement('div');
+      pad.className = 'cell empty';
+      gridEl.appendChild(pad);
+    }
 
-        // Передняя стена
-        const frontWall = new THREE.Mesh(wallGeometry, wallMaterial);
-        frontWall.position.set(0, roomHeight / 2, -roomDepth / 2);
-        frontWall.rotation.y = Math.PI; // Поворот для правильного отображения
-        wallMeshes.push(frontWall);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = iso(new Date(y, m, d));
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.dataset.date = key;
+      cell.innerHTML = '<span class="num">' + d + '</span>';
 
-        // Правая стена
-        const rightWall = new THREE.Mesh(wallGeometry, wallMaterial);
-        rightWall.position.set(roomWidth / 2, roomHeight / 2, 0);
-        rightWall.rotation.y = -Math.PI / 2;
-        wallMeshes.push(rightWall);
+      const c = store[key];
+      if (c && COLORS[c]) {
+        cell.classList.add('filled');
+        cell.style.background = COLORS[c];
+        cell.style.borderColor = COLORS[c];
+      }
+      if (key === TODAY) cell.classList.add('today');
+      if (key > TODAY)  cell.classList.add('future');
 
-        // Левая стена
-        const leftWall = new THREE.Mesh(wallGeometry, wallMaterial);
-        leftWall.position.set(-roomWidth / 2, roomHeight / 2, 0);
-        leftWall.rotation.y = Math.PI / 2;
-        wallMeshes.push(leftWall);
+      cell.addEventListener('click', () => openSheet(key));
+      gridEl.appendChild(cell);
+    }
 
-        // Задняя стена
-        const backWall = new THREE.Mesh(wallGeometry, wallMaterial);
-        backWall.position.set(0, roomHeight / 2, roomDepth / 2);
-        wallMeshes.push(backWall);
+    renderStats(y, m);
+    renderInsights();
+  }
 
-        // Добавляем стены в сцену, но они будут скрываться/показываться
-        wallMeshes.forEach(wall => scene.add(wall));
+  /* ─────────── статистика месяца ─────────── */
+  function renderStats(y, m) {
+    const days = new Date(y, m + 1, 0).getDate();
+    const counts = { green: 0, gray: 0, red: 0 };
+    let marked = 0;
 
-        function updateWalls() {
-            const selectedOption = document.querySelector('input[name="walls"]:checked').value;
+    for (let d = 1; d <= days; d++) {
+      const c = store[iso(new Date(y, m, d))];
+      if (c && counts[c] !== undefined) { counts[c]++; marked++; }
+    }
 
-            wallMeshes.forEach(wall => {
-                wall.visible = false; // Сначала скрываем все
-            });
-            floor.visible = true; // Пол всегда виден
+    statsEl.innerHTML =
+      '<div class="stat"><b style="color:' + COLORS.green + '">' + counts.green + '</b><span>супер</span></div>' +
+      '<div class="stat"><b style="color:' + COLORS.gray  + '">' + counts.gray  + '</b><span>скучно</span></div>' +
+      '<div class="stat"><b style="color:' + COLORS.red   + '">' + counts.red   + '</b><span>стресс</span></div>';
 
-            if (selectedOption === 'all') {
-                wallMeshes.forEach(wall => {
-                    wall.visible = true;
-                });
-            } else if (selectedOption === 'back') {
-                backWall.visible = true;
-            } else if (selectedOption === 'floor') {
-                floor.visible = true; // Пол уже всегда видим, но для ясности
-            }
-        }
-        // Вызываем функцию при загрузке страницы, чтобы установить начальное состояние стен
-        updateWalls();
+    captionEl.textContent = marked === 0
+      ? 'Пока ни одного дня. Нажми на квадратик.'
+      : 'Отмечено ' + marked + ' из ' + days + ' ' + plural(days, 'дня', 'дней', 'дней');
+  }
 
+  /* ─────────── УЗОР: закономерности ─────────── */
+  function longestRun(color) {
+    const keys = Object.keys(store).filter(k => store[k] === color).sort();
+    let best = 0, cur = 0, prev = null;
+    keys.forEach(k => {
+      if (prev) {
+        const diff = (new Date(k + 'T00:00:00') - new Date(prev + 'T00:00:00')) / 86400000;
+        cur = diff === 1 ? cur + 1 : 1;
+      } else cur = 1;
+      if (cur > best) best = cur;
+      prev = k;
+    });
+    return best;
+  }
 
-        // --- Обработка изменения размера окна ---
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+  function getInsights() {
+    const keys = Object.keys(store).filter(k => COLORS[store[k]]).sort();
+    const out = [];
+    if (keys.length < 3) return out;
 
-        // --- Анимация ---
-        function animate() {
-            requestAnimationFrame(animate);
-            controls.update(); // Обновление контролов для плавности
-            renderer.render(scene, camera);
-        }
+    /* 1–2. закономерности по дням недели */
+    const byWd = Array.from({ length: 7 }, () => ({ green: 0, gray: 0, red: 0, total: 0 }));
+    keys.forEach(k => {
+      const wd = (new Date(k + 'T00:00:00').getDay() + 6) % 7;
+      byWd[wd][store[k]]++;
+      byWd[wd].total++;
+    });
 
-        animate();
-    </script>
-</body>
-</html>
+    const pats = [];
+    byWd.forEach((s, wd) => {
+      if (s.total < 3) return;
+      const best = ['green', 'gray', 'red'].sort((a, b) => s[b] - s[a])[0];
+      const share = s[best] / s.total;
+      if (share >= 0.6) pats.push({ wd, color: best, share, total: s.total });
+    });
+    pats.sort((a, b) => b.share - a.share || b.total - a.total);
+
+    pats.slice(0, 2).forEach(p => {
+      out.push('По ' + WD_FULL[p.wd] + ' чаще всего <b>' +
+        NAMES[p.color].toLowerCase() + '</b> — ' + Math.round(p.share * 100) +
+        '% таких дней.');
+    });
+
+    /* 3. серии */
+    const redRun = longestRun('red');
+    if (redRun >= 3) {
+      out.push('Самая длинная красная полоса — <b>' + redRun + ' ' +
+        plural(redRun, 'день', 'дня', 'дней') + '</b> подряд.');
+    }
+    const greenRun = longestRun('green');
+    if (
+   
